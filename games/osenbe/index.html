@@ -109,17 +109,44 @@
             50% { transform: translateY(-20px); opacity: 0.6; }
             100% { transform: translateY(-40px); opacity: 0; }
         }
+        @media (orientation: landscape) and (max-height: 600px) {
+            .message-bubble {
+                padding: 10px 15px;
+                min-height: 80px;
+                border-width: 4px;
+                border-radius: 20px;
+            }
+            .message-bubble::after {
+                bottom: 50%;
+                left: auto;
+                right: -20px;
+                transform: translateY(50%);
+                border-width: 15px 0 15px 20px;
+                border-color: transparent transparent transparent #e67e22;
+            }
+        }
     </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    screens: {
+                        'short': { 'raw': '(orientation: landscape) and (max-height: 600px)' }
+                    }
+                }
+            }
+        }
+    </script>
 </head>
-<body class="flex flex-col items-center justify-center min-h-screen p-4">
+<body class="flex flex-col short:flex-row items-center justify-center min-h-screen p-4 short:p-2 short:gap-12">
 
     <!-- Title Screen -->
-    <div id="start-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#fdf6e3]">
-        <div class="mb-4 flex flex-col items-center">
-            <h1 class="text-6xl font-bold text-orange-600 mb-4 text-center leading-tight">
+    <div id="start-screen" class="fixed inset-0 z-50 flex flex-col short:flex-row items-center justify-center bg-[#fdf6e3] gap-4 short:gap-12 p-4">
+        <div class="mb-4 short:mb-0 flex flex-col short:flex-row items-center gap-4 short:gap-8">
+            <h1 class="text-6xl short:text-5xl font-bold text-orange-600 mb-4 short:mb-0 text-center leading-tight">
                 おせんべ<br>やけたかな？
             </h1>
-            <div class="w-64 h-40 relative">
+            <div class="w-64 h-40 short:w-48 short:h-32 relative">
                 <svg viewBox="0 0 200 150" class="w-full h-full">
                     <ellipse cx="100" cy="110" rx="90" ry="30" fill="#fff" stroke="#eee" stroke-width="2"/>
                     <g transform="translate(75, 90) rotate(-5)">
@@ -140,17 +167,17 @@
                 </svg>
             </div>
         </div>
-        <button onclick="startGame()" class="bg-orange-500 hover:bg-orange-600 text-white text-4xl font-bold py-6 px-16 rounded-full shadow-2xl transform active:scale-90 transition-all border-b-8 border-orange-700">
+        <button onclick="startGame()" class="bg-orange-500 hover:bg-orange-600 text-white text-4xl short:text-3xl font-bold py-6 short:py-4 px-16 short:px-10 rounded-full shadow-2xl transform active:scale-95 transition-all border-b-8 border-orange-700">
             はじめる！
         </button>
     </div>
 
     <!-- Clear Screen -->
-    <div id="clear-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white bg-opacity-95 opacity-0 pointer-events-none transition-opacity duration-1000">
-        <h2 class="text-5xl text-orange-600 font-bold mb-2 text-center leading-tight">
+    <div id="clear-screen" class="fixed inset-0 z-50 flex flex-col short:flex-row items-center justify-center bg-white bg-opacity-95 opacity-0 pointer-events-none transition-opacity duration-1000 gap-4 short:gap-12 p-4">
+        <h2 class="text-5xl short:text-4xl text-orange-600 font-bold mb-2 short:mb-0 text-center leading-tight">
             ぜんぶやけたね！<br>おいしそう！
         </h2>
-        <div class="mb-4 w-72 h-72 relative">
+        <div class="mb-4 short:mb-0 w-72 h-72 short:w-48 short:h-48 relative">
              <svg viewBox="0 0 200 200" class="w-full h-full drop-shadow-xl">
                 <!-- Plate -->
                 <circle cx="100" cy="110" r="85" fill="#fff" stroke="#f0f0f0" stroke-width="2"/>
@@ -180,20 +207,20 @@
                 </g>
              </svg>
         </div>
-        <button onclick="resetGame()" class="bg-green-500 hover:bg-green-600 text-white text-3xl font-bold py-6 px-12 rounded-full shadow-lg transform active:scale-95 transition-all border-b-8 border-green-700">
+        <button onclick="resetGame()" class="bg-green-500 hover:bg-green-600 text-white text-3xl short:text-2xl font-bold py-6 short:py-4 px-12 short:px-8 rounded-full shadow-lg transform active:scale-95 transition-all border-b-8 border-green-700">
             もういっかい！
         </button>
     </div>
 
     <!-- Message Area -->
-    <div class="w-full max-w-md mb-8">
-        <div class="message-bubble text-4xl font-bold text-orange-800 text-center" id="message">
+    <div class="w-full max-w-md short:w-2/5 mb-8 short:mb-0">
+        <div class="message-bubble text-4xl short:text-2xl sm:short:text-3xl font-bold text-orange-800 text-center" id="message">
             おせんべい<br>やけるかな？
         </div>
     </div>
 
     <!-- Main Game Area -->
-    <div class="grill grid grid-cols-4 gap-4 p-12 w-full max-w-2xl aspect-[2/1] relative" id="grill-container">
+    <div class="grill grid grid-cols-4 gap-4 p-12 short:p-4 w-full max-w-2xl short:w-3/5 aspect-[2/1] relative" id="grill-container">
     </div>
 
     <div id="effect-layer" class="fixed inset-0 pointer-events-none"></div>
