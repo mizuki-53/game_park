@@ -1,1 +1,211 @@
 @import "tailwindcss";
+
+/* 横向きで高さの低い画面（スマホ横持ち）用のバリアント */
+@custom-variant short {
+  @media (orientation: landscape) and (max-height: 600px) {
+    @slot;
+  }
+}
+
+/* 横向き画面全般（タブレット横・PC・スマホ横）用のバリアント */
+@custom-variant landscape {
+  @media (orientation: landscape) {
+    @slot;
+  }
+}
+
+@theme {
+  --color-cream: #fff7ed;
+  --color-frame: #c69f7c;
+}
+
+/* ===== ベース：タッチ端末での誤操作対策 ===== */
+html,
+body,
+#root {
+  height: 100%;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: var(--color-cream);
+}
+
+body {
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Meiryo", system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ===== 画面全体の枠（色鉛筆パステル調のやさしいドット＆パステル背景） ===== */
+.app-shell {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  padding-top: max(env(safe-area-inset-top), 8px);
+  padding-right: max(env(safe-area-inset-right), 12px);
+  padding-bottom: max(env(safe-area-inset-bottom), 8px);
+  padding-left: max(env(safe-area-inset-left), 12px);
+  overflow: hidden;
+  background-color: var(--color-cream);
+  background-image:
+    radial-gradient(circle at 15% 15%, rgb(254 215 170 / 0.4) 0%, transparent 45%),
+    radial-gradient(circle at 85% 85%, rgb(186 230 253 / 0.4) 0%, transparent 45%),
+    radial-gradient(rgb(198 159 124 / 0.16) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 18px 18px;
+}
+
+/* ===== 丸いアイコンボタン ===== */
+@layer components {
+  .icon-button,
+  .icon-button-spacer {
+    width: 2.65rem;
+    height: 2.65rem;
+    flex-shrink: 0;
+  }
+  @media (min-width: 640px) {
+    .icon-button,
+    .icon-button-spacer {
+      width: 3.2rem;
+      height: 3.2rem;
+    }
+  }
+  .icon-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+    border-radius: 9999px;
+    background-color: #fff;
+    border: 4px solid var(--color-frame);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.12);
+    transition: transform 0.1s ease-out;
+  }
+  .icon-button:active {
+    transform: scale(0.9);
+  }
+}
+
+/* ===== お天気エフェクト用パーツ ===== */
+.rain-drop {
+  position: absolute;
+  top: -20px;
+  width: 3.5px;
+  height: 18px;
+  border-radius: 999px;
+  background: linear-gradient(to bottom, rgb(125 211 252 / 0.3), #38bdf8);
+  animation: rainFall 0.75s linear infinite;
+}
+
+.snow-flake {
+  position: absolute;
+  top: -18px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 0 6px rgb(255 255 255 / 0.9);
+  animation: snowFall 2.3s ease-in-out infinite;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -16px;
+  width: 11px;
+  height: 16px;
+  border-radius: 4px;
+  animation: confettiFall 2.1s ease-in forwards;
+}
+
+/* ===== アニメーション ===== */
+@keyframes canDrop {
+  0% { transform: translateY(-48px) rotate(12deg) scale(0.8); opacity: 0; }
+  55% { transform: translateY(5px) rotate(-6deg) scale(1.06); opacity: 1; }
+  78% { transform: translateY(-4px) rotate(3deg) scale(0.98); }
+  100% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+}
+
+@keyframes gentleBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes happyJump {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-18px) scale(1.07); }
+}
+
+@keyframes shiver {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+@keyframes wobble {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-9deg); }
+  75% { transform: rotate(9deg); }
+}
+
+@keyframes rainFall {
+  0% { transform: translateY(0) translateX(0); opacity: 0.95; }
+  100% { transform: translateY(340px) translateX(-18px); opacity: 0.2; }
+}
+
+@keyframes snowFall {
+  0% { transform: translateY(0) translateX(0); opacity: 0.95; }
+  50% { transform: translateY(160px) translateX(12px); }
+  100% { transform: translateY(330px) translateX(-8px); opacity: 0.3; }
+}
+
+@keyframes cloudFloat {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(14px); }
+}
+
+@keyframes spinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes confettiFall {
+  0% { transform: translateY(0) translateX(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(80vh) translateX(var(--drift, 0px)) rotate(480deg); opacity: 0.2; }
+}
+
+@keyframes popIn {
+  0% { transform: scale(0.75); opacity: 0.7; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.animate-can-drop { animation: canDrop 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.animate-gentle-bob { animation: gentleBob 2.2s ease-in-out infinite; }
+.animate-happy-jump { animation: happyJump 0.55s ease-in-out infinite; }
+.animate-shiver { animation: shiver 0.28s linear infinite; }
+.animate-wobble { animation: wobble 0.38s ease-in-out infinite; }
+.cloud-float { animation: cloudFloat 3.6s ease-in-out infinite; }
+.animate-spin-slow { animation: spinSlow 16s linear infinite; }
+.animate-pop-in { animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gentle-bob,
+  .animate-happy-jump,
+  .animate-spin-slow,
+  .animate-pulse,
+  .animate-bounce {
+    animation: none;
+  }
+}
