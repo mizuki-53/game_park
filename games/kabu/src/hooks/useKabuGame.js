@@ -1,13 +1,37 @@
 import { useCallback, useLayoutEffect, useReducer, useRef, useState } from 'react';
-import { CHANTS, CROPS, HELPERS, PHASE, TIMING, VIBRATION, pickCrop } from '../constants.js';
+import {
+  CHANTS,
+  CROPS,
+  FIRST_HELPER_ID,
+  HELPERS,
+  HELPER_MAP,
+  PHASE,
+  TIMING,
+  VIBRATION,
+  getPullsNeeded,
+  pickCrop,
+  pickHelperChoices,
+} from '../constants.js';
 import { vibrate } from '../haptics.js';
-import { playFanfare, playJoin, playPop, playPull, playSlip, unlockAudio } from '../sound.js';
+import {
+  playChargeReady,
+  playClimaxPull,
+  playClimaxReady,
+  playFanfare,
+  playJoin,
+  playPop,
+  playPull,
+  playSlip,
+  unlockAudio,
+} from '../sound.js';
 import { useTimers } from './useTimers.js';
 
 export const initialState = {
   phase: PHASE.START,
   round: 0,
+  lineup: [FIRST_HELPER_ID], // 選んだ順番そのままの仲間 ID 配列
   helpersCount: 1,
+  choices: [], // CALLING 中に提示する最大3人の候補配列
   pullCount: 0,
   pullTick: 0,
   crop: CROPS[0],
@@ -22,7 +46,9 @@ export function kabuReducer(state, action) {
         ...state,
         phase: PHASE.PULLING,
         round: state.round + 1,
+        lineup: [FIRST_HELPER_ID],
         helpersCount: 1,
+        choices: [],
         pullCount: 0,
         pullTick: 0,
         crop: action.crop,
@@ -31,16 +57,18 @@ export function kabuReducer(state, action) {
 
     case 'PULL': {
       if (state.phase !== PHASE.PULLING) return state;
-      const currentHelper = HELPERS[state.helpersCount - 1];
+      const pullsNeeded = getPullsNeeded(state.lineup.length);
       const nextPull = state.pullCount + 1;
       const nextTick = state.pullTick + 1;
       const lastChant = CHANTS[(nextTick - 1) % CHANTS.length];
 
-      if (nextPull >= currentHelper.pullsNeeded) {
-        if (state.helpersCount < HELPERS.length) {
+      if (nextPull >= pullsNeeded) {
+        if (state.lineup.length < HELPERS.length) {
+          // 最後のひっぱりを離した直後はまず「ぼよん…ぬけないなぁ」の戻りを見せてからカードを出す
           return {
             ...state,
-            phase: PHASE.CALLING,
+            phase: PHASE.SLIPPING,
+            choices: [],
             pullCount: 0,
             pullTick: nextTick,
             lastChant: 'ぬけないなぁ…',
@@ -49,6 +77,7 @@ export function kabuReducer(state, action) {
         return {
           ...state,
           phase: PHASE.POPPED,
+          choices: [],
           pullCount: nextPull,
           pullTick: nextTick,
           harvested: [...state.harvested, state.crop],
@@ -64,15 +93,36 @@ export function kabuReducer(state, action) {
       };
     }
 
+    case 'SHOW_CHOICES': {
+      if (state.phase !== PHASE.SLIPPING) return state;
+      const choices = action.choices ?? pickHelperChoices(state.lineup);
+      return {
+        ...state,
+        phase: PHASE.CALLING,
+        choices,
+      };
+    }
+
     case 'CALL_HELPER': {
       if (state.phase !== PHASE.CALLING) return state;
-      if (state.helpersCount >= HELPERS.length) return state;
-      const nextCount = state.helpersCount + 1;
-      const joined = HELPERS[nextCount - 1];
+      if (state.lineup.length >= HELPERS.length) return state;
+
+      const requestedId = action.helperId ?? state.choices[0]?.id;
+      if (!requestedId || state.lineup.includes(requestedId) || !HELPER_MAP[requestedId]) {
+        return state;
+      }
+      if (state.choices.length > 0 && !state.choices.some((c) => c.id === requestedId)) {
+        return state;
+      }
+
+      const joined = HELPER_MAP[requestedId];
+      const nextLineup = [...state.lineup, requestedId];
       return {
         ...state,
         phase: PHASE.JOINING,
-        helpersCount: nextCount,
+        lineup: nextLineup,
+        helpersCount: nextLineup.length,
+        choices: [],
         pullCount: 0,
         lastChant: joined.shout,
       };
@@ -123,6 +173,15 @@ export function useKabuGame() {
     dispatch({ type: 'START', crop: pickCrop(nextRound) });
   }, [timers]);
 
+  /** ドラッグ中に1回分の強さ（緑リング）に達した瞬間の手ごたえフィードバック */
+  const chargeReady = useCallback(() => {
+    if (stateRef.current.phase !== PHASE.PULLING) return;
+    unlockAudio();
+    vibrate(VIBRATION.CHARGE);
+    playChargeReady(mutedRef.current);
+  }, []);
+
+  /** 指を離した後に確定する1回分のひっぱり判定 */
   const pull = useCallback(() => {
     const s = stateRef.current;
     if (s.phase !== PHASE.PULLING) return false;
@@ -132,10 +191,12 @@ export function useKabuGame() {
     lastPullAtRef.current = now;
 
     unlockAudio();
-    const currentHelper = HELPERS[s.helpersCount - 1];
+    const count = s.lineup.length;
+    const pullsNeeded = getPullsNeeded(count);
     const nextPull = s.pullCount + 1;
-    const isEndOfStep = nextPull >= currentHelper.pullsNeeded;
-    const isFinalPop = isEndOfStep && s.helpersCount === HELPERS.length;
+    const isFinalStep = count === HELPERS.length;
+    const isEndOfStep = nextPull >= pullsNeeded;
+    const isFinalPop = isEndOfStep && isFinalStep;
 
     dispatch({ type: 'PULL' });
 
@@ -148,23 +209,50 @@ export function useKabuGame() {
     } else if (isEndOfStep) {
       vibrate(VIBRATION.SLIP);
       playSlip(mutedRef.current);
+      const choices = pickHelperChoices(s.lineup);
+      timers.set(
+        'showChoices',
+        () => dispatch({ type: 'SHOW_CHOICES', choices }),
+        TIMING.SLIP_TO_CALL_MS,
+      );
+    } else if (isFinalStep) {
+      vibrate(VIBRATION.CLIMAX_READY);
+      playClimaxPull(mutedRef.current);
     } else {
       vibrate(VIBRATION.PULL);
-      playPull(nextPull / currentHelper.pullsNeeded, mutedRef.current);
+      playPull(nextPull / pullsNeeded, mutedRef.current);
     }
     return true;
   }, [timers]);
 
-  const callHelper = useCallback(() => {
-    const s = stateRef.current;
-    if (s.phase !== PHASE.CALLING || s.helpersCount >= HELPERS.length) return;
-    unlockAudio();
-    const nextIndex = s.helpersCount; // 0-indexed of newly joined helper
-    vibrate(VIBRATION.JOIN);
-    playJoin(nextIndex, mutedRef.current);
-    dispatch({ type: 'CALL_HELPER' });
-    timers.set('joinFinish', () => dispatch({ type: 'FINISH_JOIN' }), TIMING.JOIN_MS);
-  }, [timers]);
+  const callHelper = useCallback(
+    (helperId) => {
+      const s = stateRef.current;
+      if (s.phase !== PHASE.CALLING || s.lineup.length >= HELPERS.length) return;
+      if (!helperId || s.lineup.includes(helperId)) return;
+
+      unlockAudio();
+      const helperIndexInMaster = HELPERS.findIndex((h) => h.id === helperId);
+      const willBeFullTeam = s.lineup.length + 1 === HELPERS.length;
+
+      vibrate(VIBRATION.JOIN);
+      playJoin(Math.max(1, helperIndexInMaster), mutedRef.current);
+      dispatch({ type: 'CALL_HELPER', helperId });
+
+      timers.set(
+        'joinFinish',
+        () => {
+          if (willBeFullTeam) {
+            vibrate(VIBRATION.CLIMAX_READY);
+            playClimaxReady(mutedRef.current);
+          }
+          dispatch({ type: 'FINISH_JOIN' });
+        },
+        TIMING.JOIN_MS,
+      );
+    },
+    [timers],
+  );
 
   const skipPop = useCallback(() => {
     if (stateRef.current.phase !== PHASE.POPPED) return;
@@ -178,6 +266,7 @@ export function useKabuGame() {
     muted,
     toggleMute,
     start,
+    chargeReady,
     pull,
     callHelper,
     skipPop,

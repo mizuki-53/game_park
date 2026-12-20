@@ -1,24 +1,35 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DRAG } from '../constants.js';
 
-const IDLE = { active: false, vx: 0, vy: 0, tension: 0, from: null, to: null };
+const IDLE = { active: false, vx: 0, vy: 0, tension: 0, charged: false, from: null, to: null };
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
 /**
- * ドラッグ（タッチして引っぱる）操作だけで「ひっぱる」を判定するフック。
+ * 「タッチしてぐーっと引っぱり → 指を離した瞬間に引っ張り完了判定を行う」ドラッグフック。
  *
- * - vx, vy: 指の移動量を「1回分の距離」で割った値（見た目の傾き・移動に使う）
- * - tension: ひっぱる向き（右やや上）への張り具合。1 以上で1回カウント
- * - from / to: ステージ内座標(px)。ゴムひもの描画に使う
- *
- * カウント後は指を少し戻す（REARM_RATIO 未満）と次の1回を受け付ける。
- * 「ぐーっ（うんとこしょ）→ ゆるめる → ぐーっ（どっこいしょ）」のリズムになる。
+ * - 引っ張っている最中（pointermove）：
+ *   指の向き・大きさに合わせて vx, vy, tension をリアルタイム更新し、かぶと仲間たちをのけぞらせる。
+ *   tension >= 1 に達すると charged = true になり（ゴムが緑色に変化）、力を溜めた状態になるが、
+ *   指を離すまではターン完了判定を走らせず、好きなだけ大きく引っ張り続けられる。
+ * - 指を離した瞬間（pointerup）：
+ *   charged === true であれば、この離した瞬間に onCommitPull() を発火する。
+ * - 補足：まだそのターンの最後の1回ではないとき（!isLastPullOfTurn）に限り、
+ *   指を離さず元の位置近く（REARM_RATIO 未満）まで戻した場合も1回分完了として連続往復できる。
+ *   ターンの最後の1回（isLastPullOfTurn）は必ず指を離した後に完了判定される。
  */
-export function useDragPull({ enabled, onPull }) {
+export function useDragPull({ enabled, isLastPullOfTurn = false, onChargeReady, onCommitPull }) {
   const stageRef = useRef(null);
   const [drag, setDrag] = useState(IDLE);
-  const g = useRef({ pointerId: null, ox: 0, oy: 0, threshold: 100, armed: true, raf: 0, next: null });
+  const g = useRef({
+    pointerId: null,
+    ox: 0,
+    oy: 0,
+    threshold: 100,
+    charged: false,
+    raf: 0,
+    next: null,
+  });
 
   const flush = useCallback(() => {
     g.current.raf = 0;
@@ -39,11 +50,10 @@ export function useDragPull({ enabled, onPull }) {
     s.raf = 0;
     s.next = null;
     s.pointerId = null;
-    s.armed = true;
+    s.charged = false;
     setDrag(IDLE);
   }, []);
 
-  // フェーズが変わってひっぱれなくなったら、ばねのように元に戻す
   useEffect(() => {
     if (!enabled) reset();
   }, [enabled, reset]);
@@ -61,7 +71,7 @@ export function useDragPull({ enabled, onPull }) {
       s.pointerId = e.pointerId;
       s.ox = e.clientX;
       s.oy = e.clientY;
-      s.armed = true;
+      s.charged = false;
       s.threshold = clamp(
         Math.min(rect.width, rect.height) * DRAG.THRESHOLD_RATIO,
         DRAG.THRESHOLD_MIN_PX,
@@ -73,7 +83,7 @@ export function useDragPull({ enabled, onPull }) {
         // キャプチャできなくても続行
       }
       const p = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-      schedule({ active: true, vx: 0, vy: 0, tension: 0, from: p, to: p });
+      schedule({ active: true, vx: 0, vy: 0, tension: 0, charged: false, from: p, to: p });
     },
     [enabled, schedule],
   );
@@ -87,28 +97,44 @@ export function useDragPull({ enabled, onPull }) {
       const rect = el.getBoundingClientRect();
       const dx = e.clientX - s.ox;
       const dy = e.clientY - s.oy;
-      const tension = (dx * DRAG.PULL_DIR.x + dy * DRAG.PULL_DIR.y) / s.threshold;
+      const rawTension = (dx * DRAG.PULL_DIR.x + dy * DRAG.PULL_DIR.y) / s.threshold;
 
-      if (s.armed && tension >= 1) {
-        s.armed = false;
-        onPull();
-      } else if (!s.armed && tension < DRAG.REARM_RATIO) {
-        s.armed = true;
+      if (!s.charged && rawTension >= 1) {
+        s.charged = true;
+        onChargeReady?.();
+      } else if (s.charged && !isLastPullOfTurn && rawTension < DRAG.REARM_RATIO) {
+        // 途中の回で指を離さずに元まで戻した場合は1回完了にして次の往復へ
+        s.charged = false;
+        onCommitPull();
       }
 
       schedule({
         active: true,
-        vx: clamp(dx / s.threshold, -1.2, 1.5),
-        vy: clamp(dy / s.threshold, -1.5, 1.0),
-        tension: clamp(tension, 0, 1.4),
+        vx: clamp(dx / s.threshold, -1.2, 1.6),
+        vy: clamp(dy / s.threshold, -1.6, 1.0),
+        tension: clamp(rawTension, 0, 1.5),
+        charged: s.charged,
         from: { x: s.ox - rect.left, y: s.oy - rect.top },
         to: { x: e.clientX - rect.left, y: e.clientY - rect.top },
       });
     },
-    [enabled, onPull, schedule],
+    [enabled, isLastPullOfTurn, onChargeReady, onCommitPull, schedule],
   );
 
-  const onPointerEnd = useCallback(
+  const onPointerUp = useCallback(
+    (e) => {
+      const s = g.current;
+      if (s.pointerId !== e.pointerId) return;
+      const wasCharged = s.charged;
+      reset();
+      if (enabled && wasCharged) {
+        onCommitPull();
+      }
+    },
+    [enabled, onCommitPull, reset],
+  );
+
+  const onPointerCancel = useCallback(
     (e) => {
       if (g.current.pointerId !== e.pointerId) return;
       reset();
@@ -122,9 +148,9 @@ export function useDragPull({ enabled, onPull }) {
     handlers: {
       onPointerDown,
       onPointerMove,
-      onPointerUp: onPointerEnd,
-      onPointerCancel: onPointerEnd,
-      onLostPointerCapture: onPointerEnd,
+      onPointerUp,
+      onPointerCancel,
+      onLostPointerCapture: onPointerCancel,
     },
   };
 }

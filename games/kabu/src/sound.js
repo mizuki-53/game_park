@@ -54,6 +54,12 @@ function playTone({ freq, endFreq, duration = 0.1, type = 'triangle', gainPeak =
   }
 }
 
+/** ぐーっと引っ張って1回分の強さ（緑リング）に達した瞬間の控えめなチャージ音 */
+export function playChargeReady(muted = false) {
+  if (muted) return;
+  playTone({ freq: 520, endFreq: 660, duration: 0.06, type: 'sine', gainPeak: 0.11 });
+}
+
 /** ひっぱるときの木琴風の短い音（進捗に応じて少しずつ高く） */
 export function playPull(progressRatio = 0, muted = false) {
   if (muted) return;
@@ -74,6 +80,22 @@ export function playJoin(helperIndex = 1, muted = false) {
   const base = 392 + helperIndex * 38;
   playTone({ freq: base, duration: 0.11, type: 'triangle', gainPeak: 0.18, delay: 0 });
   playTone({ freq: base * 1.25, duration: 0.16, type: 'triangle', gainPeak: 0.2, delay: 0.09 });
+}
+
+/** 6人全員がそろって「さいごの2かい！」に入ったときのキラキラ盛り上がり音 */
+export function playClimaxReady(muted = false) {
+  if (muted) return;
+  const sparkle = [523.25, 659.25, 783.99, 1046.5];
+  sparkle.forEach((freq, idx) => {
+    playTone({ freq, duration: 0.14, type: 'sine', gainPeak: 0.13, delay: idx * 0.055 });
+  });
+}
+
+/** さいごの2回の1回目（「あと 1かい！」）の力強いワクワク音 */
+export function playClimaxPull(muted = false) {
+  if (muted) return;
+  playTone({ freq: 440, endFreq: 587.33, duration: 0.14, type: 'triangle', gainPeak: 0.24, delay: 0 });
+  playTone({ freq: 880, duration: 0.18, type: 'sine', gainPeak: 0.12, delay: 0.05 });
 }
 
 /** 「すぽーん！」の上昇スイープ音 */
