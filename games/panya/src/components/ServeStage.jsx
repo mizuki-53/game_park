@@ -44,6 +44,7 @@ export default function ServeStage({
   showGuide,
   onBite,
   onNextCustomer,
+  onReturnToTitle,
 }) {
   const isFinished = bites >= MAX_BITES;
   const bakeInfo = getBakeInfo(bakeResult);
@@ -123,7 +124,7 @@ export default function ServeStage({
       </div>
 
       {/* 右／下：セリフ＆パンのお皿 or バスケット履歴 */}
-      <div className="flex flex-col items-center gap-2.5 sm:gap-3 w-full max-w-sm short:max-w-xs z-20">
+      <div className="flex flex-col items-center gap-2.5 sm:gap-3 short:gap-2 w-full max-w-md short:max-w-sm z-20">
         {/* せりふカード */}
         <div className="pb-card px-4 py-2.5 sm:px-5 sm:py-3 text-center w-full animate-pb-pop-in">
           <div className="flex items-center justify-center gap-1.5 mb-1 flex-wrap">
@@ -244,13 +245,22 @@ export default function ServeStage({
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={onNextCustomer}
-              className="pb-btn pb-btn-primary px-8 py-3 short:py-2.5 text-lg sm:text-xl short:text-base animate-pb-pop-in"
-            >
-              つぎの おきゃくさん →
-            </button>
+            <div className="flex flex-col sm:flex-row short:flex-row items-center justify-center gap-2 sm:gap-2.5 w-full animate-pb-pop-in">
+              <button
+                type="button"
+                onClick={onNextCustomer}
+                className="pb-btn pb-btn-primary px-7 py-2.5 sm:px-7 sm:py-3 short:px-4 short:py-2 text-base sm:text-xl short:text-sm whitespace-nowrap"
+              >
+                つぎの おきゃくさん →
+              </button>
+              <button
+                type="button"
+                onClick={onReturnToTitle}
+                className="pb-btn pb-btn-cream px-6 py-2 sm:px-5 sm:py-3 short:px-3.5 short:py-2 text-sm sm:text-base short:text-xs whitespace-nowrap"
+              >
+                タイトルへもどる
+              </button>
+            </div>
           </>
         )}
       </div>

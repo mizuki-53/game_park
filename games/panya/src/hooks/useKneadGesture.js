@@ -1,25 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const IDLE = { active: false, ox: 0, oy: 0, squashX: 1, squashY: 1, tilt: 0 };
-const RUB_STEP_PX = 62; // 指でこれだけ生地をなでるたびに1回分「むにゅっ！」と進む
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
 /**
  * ボウルの中のパン生地を「指でぐるぐる・左右になでる」または「ぽんっとタップする」両対応ジェスチャーフック。
- * なでている最中は指の動きに合わせて生地がむにゅ〜っと伸び縮み・傾き、身体的な手ごたえを返す。
+ * 触っている・なでている最中は指の動きに合わせて生地がむにゅ〜っと伸び縮み・傾き、
+ * 指（タッチ／クリック）を離した時点で1カウント進む。
  */
 export function useKneadGesture({ enabled, onKneadStep }) {
   const areaRef = useRef(null);
   const [deform, setDeform] = useState(IDLE);
   const g = useRef({
     pointerId: null,
-    lastX: 0,
-    lastY: 0,
     startX: 0,
     startY: 0,
-    accumDist: 0,
-    steppedDuringDrag: false,
     raf: 0,
     next: null,
   });
@@ -43,8 +39,6 @@ export function useKneadGesture({ enabled, onKneadStep }) {
     s.raf = 0;
     s.next = null;
     s.pointerId = null;
-    s.accumDist = 0;
-    s.steppedDuringDrag = false;
     setDeform(IDLE);
   }, []);
 
@@ -65,10 +59,6 @@ export function useKneadGesture({ enabled, onKneadStep }) {
       s.pointerId = e.pointerId;
       s.startX = e.clientX;
       s.startY = e.clientY;
-      s.lastX = e.clientX;
-      s.lastY = e.clientY;
-      s.accumDist = 0;
-      s.steppedDuringDrag = false;
 
       try {
         el.setPointerCapture(e.pointerId);
@@ -93,19 +83,6 @@ export function useKneadGesture({ enabled, onKneadStep }) {
       const s = g.current;
       if (!enabled || s.pointerId !== e.pointerId) return;
 
-      const stepDx = e.clientX - s.lastX;
-      const stepDy = e.clientY - s.lastY;
-      const dist = Math.hypot(stepDx, stepDy);
-      s.lastX = e.clientX;
-      s.lastY = e.clientY;
-      s.accumDist += dist;
-
-      if (s.accumDist >= RUB_STEP_PX) {
-        s.accumDist = 0;
-        s.steppedDuringDrag = true;
-        onKneadStep();
-      }
-
       const dx = clamp(e.clientX - s.startX, -55, 55);
       const dy = clamp(e.clientY - s.startY, -40, 40);
       const stretch = clamp(Math.abs(dx) / 140, 0, 0.22);
@@ -119,16 +96,15 @@ export function useKneadGesture({ enabled, onKneadStep }) {
         tilt: dx * 0.16,
       });
     },
-    [enabled, onKneadStep, schedule],
+    [enabled, schedule],
   );
 
   const onPointerUp = useCallback(
     (e) => {
       const s = g.current;
       if (s.pointerId !== e.pointerId) return;
-      const wasTapOrShortPress = !s.steppedDuringDrag;
       reset();
-      if (enabled && wasTapOrShortPress) {
+      if (enabled) {
         onKneadStep();
       }
     },

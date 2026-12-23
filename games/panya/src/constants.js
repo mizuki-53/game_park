@@ -117,7 +117,7 @@ export const TIMING = Object.freeze({
   KNEAD_COOLDOWN_MS: 120,
   KNEAD_TO_SHAPE_MS: 950,    // 5回こねて「ふわっふわ！」を見せてから自動で形えらびへ
   SHAPE_TO_BAKE_MS: 520,     // 形をタップして「ぽこっ！」と弾んでから自動でオーブンへ
-  OVEN_DURATION_MS: 4800,    // オーブンゲージ 0→100% の時間
+  OVEN_DURATION_MS: 12000,   // オーブンゲージ 0→100% の時間（4800ms × 2.5倍）
   BAKE_TO_DECORATE_MS: 1300, // 「ちーん！」で焼き上がりを見せてから自動でデコりへ
   BITE_COOLDOWN_MS: 180,
 });

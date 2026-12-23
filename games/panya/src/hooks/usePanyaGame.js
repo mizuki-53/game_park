@@ -162,6 +162,16 @@ export function panyaReducer(state, action) {
       };
     }
 
+    case 'RETURN_TO_TITLE': {
+      const nextOrder = action.order;
+      return {
+        ...initialState,
+        phase: PHASE.START,
+        order: nextOrder,
+        selectedShape: nextOrder.shape.id,
+      };
+    }
+
     default:
       return state;
   }
@@ -203,6 +213,14 @@ export function usePanyaGame() {
     },
     [timers],
   );
+
+  const returnToTitle = useCallback(() => {
+    unlockAudio();
+    timers.clearAll();
+    playPop(mutedRef.current);
+    const nextOrder = createNextOrder();
+    dispatch({ type: 'RETURN_TO_TITLE', order: nextOrder });
+  }, [timers]);
 
   const beginKnead = useCallback(() => {
     if (stateRef.current.phase !== PHASE.ORDER) return;
@@ -322,5 +340,6 @@ export function usePanyaGame() {
     clearToppings,
     finishDecorate,
     biteBread,
+    returnToTitle,
   };
 }
